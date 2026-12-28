@@ -248,9 +248,18 @@ function streak(){
 }
 
 /* ---------- talking to the Google Sheet ---------- */
+const ENDPOINTS=[ENDPOINT].concat(ENDPOINT.indexOf("/a/macros/")>0?[ENDPOINT.replace(/\/a\/macros\/[^\/]+\//,"/macros/")]:[]);
+let lastErr="";
 async function call(params){
-  const r=await fetch(ENDPOINT+"?"+new URLSearchParams(params).toString(),{cache:"no-store"});
-  return r.json();
+  const qs="?"+new URLSearchParams(params).toString();
+  let err=null;
+  for(const base of ENDPOINTS){
+    try{
+      const r=await fetch(base+qs,{cache:"no-store"});
+      return await r.json();
+    }catch(e){err=e;lastErr=String(e&&e.message||e)}
+  }
+  throw err||new Error("failed");
 }
 let flushing=false;
 async function flush(){
@@ -351,7 +360,7 @@ function switchBox(){
 function nameView(){
   let h=`<div class="card"><h2>Who are you?</h2><p class="sub">Pick your name. Your guides will be able to see your check-ins.</p>`;
   if(V.roster===null)h+=`<p class="help">Loading names…</p>`;
-  else if(V.rosterErr)h+=`<div class="err">Couldn't load the list of names. Check your internet and try again.</div><div class="row"><button class="btn ghost" data-act="reload-roster">Try again</button><button class="btn ghost" data-act="uselocal">Use without saving to my guides</button></div>`;
+  else if(V.rosterErr)h+=`<div class="err">Couldn't load the list of names. Check your internet and try again.${lastErr?`<br><small>Technical detail: ${esc(lastErr)}</small>`:""}</div><div class="row"><button class="btn ghost" data-act="reload-roster">Try again</button><button class="btn ghost" data-act="uselocal">Use without saving to my guides</button></div>`;
   else if(!V.roster.length)h+=`<div class="note">Your guide hasn't added the student names yet. Check back soon.</div><button class="btn ghost" data-act="reload-roster">Check again</button>`;
   else{
     h+=`<div class="pickgrid">`+V.roster.map(r=>`<button class="opt" data-act="pickname" data-rid="${esc(r.id)}" aria-pressed="${V.pickRid===r.id}">${esc(r.name)}</button>`).join("")+`</div>`;
