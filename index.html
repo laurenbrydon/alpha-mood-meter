@@ -249,15 +249,25 @@ function streak(){
 
 /* ---------- talking to the Google Sheet ---------- */
 const ENDPOINTS=[ENDPOINT].concat(ENDPOINT.indexOf("/a/macros/")>0?[ENDPOINT.replace(/\/a\/macros\/[^\/]+\//,"/macros/")]:[]);
-let lastErr="";
+let lastErr="",jp=0;
+/* Loads the answer with a script tag, which browsers allow across websites. */
+function jsonp(base,params){
+  return new Promise((resolve,reject)=>{
+    const cb="__mm"+Date.now().toString(36)+(jp++);
+    const sc=document.createElement("script");
+    let done=false;
+    const end=(fn,v)=>{if(done)return;done=true;clearTimeout(timer);try{delete window[cb]}catch(e){window[cb]=undefined}sc.remove();fn(v)};
+    const timer=setTimeout(()=>end(reject,new Error("timed out")),20000);
+    window[cb]=data=>end(resolve,data);
+    sc.onerror=()=>end(reject,new Error("script did not load"));
+    sc.src=base+"?"+new URLSearchParams(Object.assign({},params,{callback:cb})).toString();
+    document.head.appendChild(sc);
+  });
+}
 async function call(params){
-  const qs="?"+new URLSearchParams(params).toString();
   let err=null;
   for(const base of ENDPOINTS){
-    try{
-      const r=await fetch(base+qs,{cache:"no-store"});
-      return await r.json();
-    }catch(e){err=e;lastErr=String(e&&e.message||e)}
+    try{return await jsonp(base,params)}catch(e){err=e;lastErr=String(e&&e.message||e)}
   }
   throw err||new Error("failed");
 }
